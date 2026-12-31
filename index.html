@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>À cœur ouvert</title>
+<meta name="claude:search" content="Jeu de cartes à questions pour deux, en trois niveaux : léger, souvenirs, confidences. Chacun répond à son tour et peut passer sans explication. Fond vert profond, cartes ivoire.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0f2b27;color:#f7f0e3;font-family:Fraunces,Georgia,serif;text-align:center}
+main{max-width:400px;margin:auto;padding:24px 16px;min-height:100vh}
+h1{margin:0 0 6px}
+#carte{background:#f7f0e3;color:#143b35;border-radius:24px;padding:22px 18px;min-height:340px;display:flex;flex-direction:column;justify-content:center;gap:14px;margin-top:18px;border-bottom:8px solid #d9775a}
+#q{font-size:1.45rem;line-height:1.4;margin:0}
+button{font:inherit;width:100%;border:0;border-radius:99px;padding:13px;background:#143b35;color:#f7f0e3;cursor:pointer}
+button.doux{background:none;color:inherit;text-decoration:underline}
+textarea{width:100%;min-height:96px;font:inherit;padding:12px;border-radius:14px;border:2px solid #143b35;background:#fff;color:#143b35}
+.noms{display:flex;gap:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>À cœur ouvert</h1>
+<p>M'BLACK &amp; RAÏSSA</p>
+<section id="carte" aria-live="polite"><small id="niv"></small><p id="q"></p>
+<div class="noms" id="noms"><button data-nom="M’BLACK">Je suis M’BLACK</button><button data-nom="RAÏSSA">Je suis RAÏSSA</button></div>
+<textarea id="rep" maxlength="300" placeholder="Ta réponse…" aria-label="Ta réponse"></textarea>
+<button id="envoi">Envoyer ma réponse en carte</button><p id="aide"></p>
+<button id="suite">Question suivante</button><button id="avant" class="doux">Question précédente</button></section>
+</main>
+<script>
+const niveaux=[
+['Niveau 1 · Tout doux',['Qu’est-ce qui t’a fait sourire cette semaine ?','Quelle chanson te met tout de suite de bonne humeur ?','Quelle serait ta journée idéale, du matin au soir ?','Quel petit geste te fait toujours plaisir ?','Qu’est-ce que tu as envie d’apprendre cette année ?']],
+['Niveau 2 · Souvenirs',['Quel souvenir d’enfance aimes-tu raconter ?','Quelle a été ta première impression de moi ?','Quel moment avec moi aimerais-tu revivre ?','Qui t’a le plus appris à aimer ?','De quoi es-tu fière, sans toujours le dire ?']],
+['Niveau 3 · Confidences',['Quand te sens-tu la plus aimée avec moi ?','Qu’est-ce qui t’inquiète en ce moment ?','Qu’est-ce que tu n’oses pas souvent me dire ?','Qu’est-ce que je pourrais mieux faire pour toi ?','Comment nous vois-tu à la fin de 2027 ?']]];
+const $=i=>document.getElementById(i);
+const questions=niveaux.flatMap(([nom,l])=>l.map(q=>[nom,q]));
+let n=0,moi='',reponses=[];
+try{const s=JSON.parse(localStorage.getItem('coeur')||'{}');n=s.n||0;moi=s.moi||'';reponses=s.reponses||[]}catch(e){}
+const sauver=()=>{try{localStorage.setItem('coeur',JSON.stringify({n,moi,reponses}))}catch(e){}};
+function montrer(){
+ $('aide').textContent='';$('noms').hidden=!!moi;['rep','envoi','suite','avant'].forEach(i=>$(i).hidden=!moi);
+ if(!moi){$('niv').textContent='Nos règles';$('q').textContent='On répond avec sincérité, on lit sans juger. On peut passer une question, sans explication. Ce qui est dit reste entre nous.';return}
+ $('niv').textContent=questions[n][0]+' · question '+(n+1)+'/'+questions.length;$('q').textContent=questions[n][1];
+ $('rep').value=reponses[n]||'';$('avant').hidden=!n;$('suite').hidden=n>=questions.length-1;
+}
+document.querySelectorAll('[data-nom]').forEach(b=>b.onclick=()=>{moi=b.dataset.nom;sauver();montrer()});
+$('rep').oninput=()=>{reponses[n]=$('rep').value;sauver()};
+$('suite').onclick=()=>{n++;sauver();montrer()};$('avant').onclick=()=>{n--;sauver();montrer()};
+function carteImage(){
+ const c=document.createElement('canvas'),x=c.getContext('2d'),lignes=[];c.width=720;
+ const couper=(t,police,couleur)=>{x.font=police;let l='';t.split(/\s+/).forEach(m=>{if(l&&x.measureText(l+' '+m).width>580){lignes.push([l,police,couleur]);l=m}else l=l?l+' '+m:m});lignes.push([l,police,couleur],['',police,couleur])};
+ couper('Question '+(n+1)+' · '+questions[n][1],'bold 34px Georgia','#143b35');couper(moi+' : '+$('rep').value.trim(),'32px Georgia','#8a3b22');
+ c.height=200+lignes.length*48;x.fillStyle='#0f2b27';x.fillRect(0,0,720,c.height);x.fillStyle='#f7f0e3';x.fillRect(30,30,660,c.height-60);x.textAlign='center';x.fillStyle='#143b35';x.font='28px Georgia';x.fillText('À CŒUR OUVERT',360,90);
+ lignes.forEach(([t,police,couleur],i)=>{x.font=police;x.fillStyle=couleur;x.fillText(t,360,160+i*48,620)});return c}
+$('envoi').onclick=()=>{
+ if(!$('rep').value.trim()){$('aide').textContent='Écris d’abord ta réponse.';return}
+ carteImage().toBlob(async b=>{const f=new File([b],'reponse.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name=='AbortError')return}
+  $('aide').textContent='Le partage direct est bloqué ici. Ouvre la page dans Chrome ou Safari.'})};
+montrer();
+</script>
+</body>
+</html>
